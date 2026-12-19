@@ -88,6 +88,11 @@ object UdpLink {
 
 /** A KCP conversation as a byte stream; closing it closes the socket too. */
 class KcpLink(private val udp: DatagramSocket, val remote: InetSocketAddress, conv: Int) : Link {
+    companion object {
+        /** Stream data waits while more than this many packets are queued but not yet sent (same as Windows). */
+        const val BULK_QUEUE_LIMIT = 32
+    }
+
     private val lock = ReentrantLock()
     private val readable = lock.newCondition()
     private val writable = lock.newCondition()
@@ -121,6 +126,8 @@ class KcpLink(private val udp: DatagramSocket, val remote: InetSocketAddress, co
     override fun setReadTimeout(ms: Int) {
         readTimeoutMs = ms
     }
+
+    override fun hasRoomForBulk(): Boolean = lock.withLock { kcp.queued() <= BULK_QUEUE_LIMIT }
 
     private fun receiveLoop() {
         val buf = ByteArray(2048)

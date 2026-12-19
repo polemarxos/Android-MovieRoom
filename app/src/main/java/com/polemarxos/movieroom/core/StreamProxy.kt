@@ -67,6 +67,8 @@ class StreamProxy(private val room: GuestRoom) : Closeable {
     private val pending = ConcurrentHashMap<Long, Pending>()
     private val nextReq = AtomicLong(0)
     @Volatile private var closed = false
+    /** Movie bytes handed to the player so far (for the status line in the log). */
+    val bytesServed = AtomicLong(0)
 
     val port: Int get() = server.localPort
 
@@ -162,6 +164,7 @@ class StreamProxy(private val room: GuestRoom) : Closeable {
                         val chunk = p.data.poll(45, TimeUnit.SECONDS) ?: throw IOException("The host stopped sending.")
                         if (chunk === END) break
                         out.write(chunk)
+                        bytesServed.addAndGet(chunk.size.toLong())
                     }
                     p.error?.let { throw IOException(it) }
                     pending.remove(rid)

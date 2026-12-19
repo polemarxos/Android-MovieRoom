@@ -1,5 +1,10 @@
 # Changes
 
+## 1.0.1
+
+- Fixed: on mobile data or another slow connection through both routers, chat, play/pause and syncing could lag by several seconds ("ping 7000 ms") while the movie was streaming: the movie data now waits its turn, so messages go first. Needs MovieRoom 1.3.2 on PCs that host.
+- The debug log shows a status line every 10 seconds (ping, stream speed, what the player is doing) and when the movie is ready.
+
 ## 1.0.0
 
 - First version: watch movies together with friends, in sync, on Android.

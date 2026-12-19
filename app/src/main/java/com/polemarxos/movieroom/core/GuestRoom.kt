@@ -41,6 +41,9 @@ class GuestRoom private constructor() : Room() {
     override val clockReady: Boolean get() = clock.hasSamples
     val pingMs: Long get() = clock.rttMs
 
+    /** Stream mode: movie bytes received so far. */
+    val streamBytes: Long get() = proxy?.bytesServed?.get() ?: 0
+
     /** Stream mode: the address the player opens for a playlist item. */
     fun streamUrl(item: PlaylistItem): String? = proxy?.urlFor(item)
 

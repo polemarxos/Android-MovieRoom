@@ -361,8 +361,27 @@ object Session : RoomListener {
             follow(r, pb, item, p)
         }
         reportBuffering(r, item, p)
+        if (ticks % 100 == 0) logStatus(r, p)
         if (ticks % 5 == 0 || item == null) refresh()
         else updateClock(r, p, item, pb)
+    }
+
+    private var lastStreamBytes = 0L
+
+    /** Every 10 s a line for the debug log: connection, stream speed and what the player is doing. */
+    private fun logStatus(r: Room, p: ExoPlayer) {
+        val parts = ArrayList<String>()
+        if (r is GuestRoom) {
+            parts.add("ping ${r.pingMs} ms")
+            val b = r.streamBytes
+            if (b > lastStreamBytes || lastStreamBytes > 0) parts.add("stream ${(b - lastStreamBytes) / 10 / 1024} KB/s")
+            lastStreamBytes = b
+        } else if (r is HostRoom) parts.add("${r.peerCount} connected")
+        if (loadedItemId >= 0) {
+            val state = when (p.playbackState) { Player.STATE_BUFFERING -> "loading"; Player.STATE_READY -> if (p.isPlaying) "playing" else "paused"; Player.STATE_ENDED -> "ended"; else -> "idle" }
+            parts.add("player $state at ${SyncMath.formatTime(p.currentPosition / 1000.0)} (room ${SyncMath.formatTime(r.expectedPosition())}), buffered ${(p.bufferedPosition - p.currentPosition) / 1000} s")
+        }
+        Log.write("Status: " + parts.joinToString(", "))
     }
 
     private fun loadItem(r: Room, item: PlaylistItem) {
@@ -474,6 +493,7 @@ object Session : RoomListener {
             val r = room ?: return
             if (state == Player.STATE_READY && !fileReady && loadedItemId >= 0) {
                 fileReady = true
+                Log.write("Movie ready (${SyncMath.formatTime(durationSec(p))})")
                 applySubtitles()
                 val dur = durationSec(p)
                 if (r is HostRoom && dur > 0) r.setDuration(loadedItemId, dur)

@@ -204,3 +204,141 @@ class InteropTests {
         } finally { h.close() }
     }
 }
+
+/**
+ * Chat and sync must stay quick while the movie is sent over a slow UDP path (the 7-second ping on mobile data:
+ * stream data piled up in the link's own send queue in front of every message).
+ */
+class SlowLinkTests {
+    /** A UDP relay between two local ports that lets only `bytesPerSec` through in each direction (like a slow line). */
+    class SlowRelay(private val bytesPerSec: Int) : AutoCloseable {
+        val socket = java.net.DatagramSocket(0, java.net.InetAddress.getLoopbackAddress())
+        @Volatile var a: java.net.SocketAddress? = null
+        @Volatile var b: java.net.SocketAddress? = null
+        @Volatile private var closed = false
+        private val queues = HashMap<java.net.SocketAddress, java.util.concurrent.LinkedBlockingQueue<java.net.DatagramPacket>>()
+
+        fun start(aPort: Int, bPort: Int) {
+            a = java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), aPort)
+            b = java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), bPort)
+            for (to in listOf(a!!, b!!)) {
+                val q = java.util.concurrent.LinkedBlockingQueue<java.net.DatagramPacket>()
+                queues[to] = q
+                thread(isDaemon = true) {
+                    var budget = 0.0
+                    var last = System.nanoTime()
+                    while (!closed) {
+                        val p = q.poll(50, TimeUnit.MILLISECONDS) ?: continue
+                        while (true) {
+                            val now = System.nanoTime()
+                            budget = minOf(bytesPerSec * 0.05, budget + (now - last) / 1e9 * bytesPerSec)
+                            last = now
+                            if (budget >= p.length) break
+                            Thread.sleep(2)
+                        }
+                        budget -= p.length
+                        try { socket.send(java.net.DatagramPacket(p.data, p.length, to)) } catch (_: Exception) {}
+                    }
+                }
+            }
+            thread(isDaemon = true) {
+                while (!closed) {
+                    val buf = ByteArray(2048)
+                    val p = java.net.DatagramPacket(buf, buf.size)
+                    try { socket.receive(p) } catch (e: Exception) { break }
+                    val to = if (p.socketAddress == a) b!! else a!!
+                    val q = queues[to]!!
+                    // a router buffer of about 100 KB: beyond that packets are lost
+                    if (q.size < 90) q.add(java.net.DatagramPacket(p.data.copyOf(p.length), p.length)) 
+                }
+            }
+        }
+
+        override fun close() { closed = true; socket.close() }
+    }
+
+    private fun measure(host: Link, guest: Link, partner: (() -> Unit)? = null): List<Long> {
+        val key = RoomCode.roomKey("K7PQ-2XMD", "")
+        var hostPeer: PeerConnection? = null
+        val t = thread { hostPeer = SecureChannel.handshake(host, PeerRole.HOST, key) }
+        val g = SecureChannel.handshake(guest, PeerRole.GUEST, key)
+        t.join()
+        val pongs = LinkedBlockingQueue<Long>()
+        var received = 0L
+        g.listener = object : PeerConnection.Listener {
+            override fun onJson(peer: PeerConnection, msg: org.json.JSONObject) {
+                if (Json.str(msg, "t") == "pong") pongs.add(Room.localMs() - Json.int(msg, "c"))
+            }
+            override fun onBinary(peer: PeerConnection, kind: Int, data: ByteArray) { received += data.size }
+        }
+        g.start()
+        hostPeer!!.listener = object : PeerConnection.Listener {
+            override fun onJson(peer: PeerConnection, msg: org.json.JSONObject) {
+                if (Json.str(msg, "t") == "ping") peer.sendJson(Json.msg("pong").put("c", Json.int(msg, "c")))
+            }
+        }
+        hostPeer!!.start()
+        thread(isDaemon = true) { while (!hostPeer!!.isClosed) try { hostPeer!!.sendData(ByteArray(16 + 65536)) } catch (e: Exception) { break } }
+        return pingWhileStreaming(g) { received }
+    }
+
+    private fun pingWhileStreaming(g: PeerConnection, received: () -> Long): List<Long> {
+        val pongs = LinkedBlockingQueue<Long>()
+        val old = g.listener
+        g.listener = object : PeerConnection.Listener {
+            override fun onJson(peer: PeerConnection, msg: org.json.JSONObject) {
+                if (Json.str(msg, "t") == "pong") pongs.add(Room.localMs() - Json.int(msg, "c")) else old?.onJson(peer, msg)
+            }
+            override fun onBinary(peer: PeerConnection, kind: Int, data: ByteArray) { old?.onBinary(peer, kind, data) }
+        }
+        Thread.sleep(4000)               // let the movie data fill everything up
+        val rtts = ArrayList<Long>()
+        repeat(12) {
+            g.sendJson(Json.msg("ping").put("c", Room.localMs()))
+            pongs.poll(15, TimeUnit.SECONDS)?.let { rtts.add(it) }
+            Thread.sleep(250)
+        }
+        println("ping while streaming: $rtts ms, received ${received() / 1024} KB")
+        assertTrue("movie data must flow (${received()} bytes)", received() > 300_000)
+        return rtts
+    }
+
+    @Test fun androidBothEnds_slowUdp() {
+        SlowRelay(400_000).use { relay ->
+            val s1 = java.net.DatagramSocket(0, java.net.InetAddress.getLoopbackAddress())
+            val s2 = java.net.DatagramSocket(0, java.net.InetAddress.getLoopbackAddress())
+            relay.start(s1.localPort, s2.localPort)
+            val r = java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), relay.socket.localPort)
+            val rtts = measure(UdpLink.open(s1, r, "LATENCYTEST"), UdpLink.open(s2, r, "LATENCYTEST"))
+            assertTrue("ping stayed high: $rtts", rtts.size >= 10 && rtts.sorted()[rtts.size / 2] < 1200)
+        }
+    }
+
+    @Test fun windowsHost_slowUdp() {
+        val dll = System.getProperty("interop")
+        assumeTrue(dll != null && File(dll).exists())
+        SlowRelay(400_000).use { relay ->
+            val guestSock = java.net.DatagramSocket(0, java.net.InetAddress.getLoopbackAddress())
+            val p = ProcessBuilder(listOf(System.getenv("DOTNET_BIN") ?: "/opt/dotnet/dotnet", dll, "kcp-host", relay.socket.localPort.toString()))
+                .redirectErrorStream(true).start()
+            val out = BufferedReader(InputStreamReader(p.inputStream))
+            try {
+                val port = out.readLine().let { l -> generateSequence(l) { out.readLine() }.first { it.startsWith("PORT ") } }.substring(5).toInt()
+                relay.start(port, guestSock.localPort)
+                val r = java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), relay.socket.localPort)
+                val g = SecureChannel.handshake(UdpLink.open(guestSock, r, "LATENCYTEST"), PeerRole.GUEST, RoomCode.roomKey("K7PQ-2XMD", ""))
+                var received = 0L
+                g.listener = object : PeerConnection.Listener {
+                    override fun onBinary(peer: PeerConnection, kind: Int, data: ByteArray) { received += data.size }
+                }
+                g.start()
+                g.sendJson(Json.msg("start"))
+                val rtts = pingWhileStreaming(g) { received }
+                assertTrue("ping stayed high: $rtts", rtts.size >= 10 && rtts.sorted()[rtts.size / 2] < 1200)
+                g.close("done")
+            } finally {
+                p.destroy()
+            }
+        }
+    }
+}

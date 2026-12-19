@@ -29,6 +29,7 @@ Namespace Interop
                     Case "servers-import"
                         Dim back = AppSettings.ParseServers(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(args(1))))
                         Say("PARSED " & String.Join(" | ", back.ConvertAll(Function(x) x.Name & "=" & x.Url)))
+                    Case "kcp-host" : RunKcpHost(args).GetAwaiter().GetResult()
                     Case "host" : RunHost(args)
                     Case "join" : RunJoin(args).GetAwaiter().GetResult()
                 End Select
@@ -37,6 +38,43 @@ Namespace Interop
                 Say("ERROR " & ex.GetType().Name & ": " & ex.Message.Replace(vbLf, " "))
                 Return 1
             End Try
+        End Function
+
+        ' kcp-host <peerPort>: a host end of the UDP link only (no punching), for the latency test through a slow relay.
+        ' Answers "ping" with "pong" and, after "start", sends movie data as fast as the link takes it.
+        Async Function RunKcpHost(args As String()) As Task
+            Dim udp As New System.Net.Sockets.UdpClient(New System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0))
+            Say("PORT " & CType(udp.Client.LocalEndPoint, System.Net.IPEndPoint).Port)
+            Dim peer As New System.Net.IPEndPoint(System.Net.IPAddress.Loopback, Integer.Parse(args(1)))
+            Dim link As Stream = UdpLink.OpenStream(udp, peer, "LATENCYTEST")
+            Dim key As Byte() = RoomCode.RoomKey("K7PQ-2XMD", "")
+            Dim pc As PeerConnection = Await SecureChannel.HandshakeAsync(link, PeerRole.Host, key, CancellationToken.None)
+            Dim started As Boolean = False
+            AddHandler pc.JsonReceived, Sub(p, m)
+                                            Select Case Json.Str(m, "t")
+                                                Case "ping"
+                                                    Dim r = Json.Msg("pong") : r("c") = Json.Int(m, "c") : p.SendJson(r)
+                                                Case "start"
+                                                    If started Then Return
+                                                    started = True
+                                                    Task.Run(Async Function()
+                                                                 Dim n As Long = 0
+                                                                 While Not p.IsClosed
+                                                                     Dim f(16 + 65535) As Byte
+                                                                     Try
+                                                                         Await p.SendDataAsync(f, CancellationToken.None)
+                                                                     Catch
+                                                                         Exit While
+                                                                     End Try
+                                                                     n += 1
+                                                                 End While
+                                                             End Function)
+                                            End Select
+                                        End Sub
+            pc.Start()
+            Say("READY")
+            Console.In.ReadToEnd()
+            pc.Close("done")
         End Function
 
         ' host <signal> <stream|sync> <password> <file> <routersOnly 0|1>

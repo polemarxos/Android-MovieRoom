@@ -34,6 +34,8 @@ interface Link : Closeable {
     val description: String
     /** Sets a read timeout in ms (0 = none); links that can't do it ignore it. */
     fun setReadTimeout(ms: Int) {}
+    /** False while the link still holds more than a little earlier data (the UDP link keeps its own send queue). */
+    fun hasRoomForBulk(): Boolean = true
 }
 
 class SocketLink(val socket: java.net.Socket, override val description: String = socket.remoteSocketAddress.toString()) : Link {
@@ -251,14 +253,23 @@ class PeerConnection internal constructor(private val link: Link, sendKey: ByteA
             while (!isClosed) {
                 var item: Pair<Int, ByteArray>? = null
                 var idle = false
+                var held = false
                 lock.withLock {
                     item = control.removeFirstOrNull()
                     if (item != null) controlBacklog.decrementAndGet()
-                    else {
+                    else if (bulk.isNotEmpty() && !link.hasRoomForBulk()) {
+                        // movie data waits here, not in the link's queue, so chat, sync and voice never sit behind it
+                        held = true
+                    } else {
                         item = bulk.removeFirstOrNull()
                         if (item != null) changed.signalAll()       // room for a waiting sender
                         else idle = true
                     }
+                }
+                if (held) {
+                    out.flush()
+                    lock.withLock { if (control.isEmpty() && !isClosed) changed.await(5, java.util.concurrent.TimeUnit.MILLISECONDS) }
+                    continue
                 }
                 if (idle) {
                     out.flush()

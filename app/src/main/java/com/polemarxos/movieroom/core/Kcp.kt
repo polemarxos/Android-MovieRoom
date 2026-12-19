@@ -475,6 +475,9 @@ class Kcp(private val conv: Int, private val output: (ByteArray, Int) -> Unit) {
         if (rcv > 0) rcvWnd = maxOf(rcv, WND_RCV)
     }
 
+    /** Segments queued but not yet sent (not in flight). */
+    fun queued(): Int = sndQueue.size
+
     /** Segments waiting to be sent or acknowledged. */
     fun waitSnd(): Int = sndBuf.size + sndQueue.size
 
