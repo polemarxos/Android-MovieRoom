@@ -1,0 +1,14 @@
+# Changes
+
+## 1.0.0
+
+- First version: watch movies together with friends, in sync, on Android.
+- Host a room on your phone, or join one with a code, an invite, or from the list of rooms nearby and in the public list.
+- Works together with MovieRoom for Windows: phones and PCs can share the same room.
+- Two ways to watch: Stream (the host's phone sends the movie, friends need no file) or Sync (everyone plays their own copy; only play, pause and seeking are shared).
+- No router settings: the app asks the router to open a port, or connects the phones directly through both routers (also over UDP).
+- Subtitles chosen by the host appear for everyone (a subtitle file, Greek files included, or a track inside the movie). Each viewer sets their own size, colour, height and timing.
+- Text chat, push-to-talk voice chat, floating emoji reactions and messages such as "Maria paused at 1:02:14".
+- Full screen in landscape with the chat over the movie, and picture-in-picture.
+- Host-only controls, a ready check that starts the movie when everyone is ready, auto-pause while someone is loading, room password, encrypted connections, playlist.
+- Finds and installs new versions by itself.

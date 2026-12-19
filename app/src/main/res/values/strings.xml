@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MovieRoom</string>
+    <string name="join_share_label">Join in MovieRoom</string>
+    <string name="notif_channel">Room</string>
+    <string name="notif_hosting">You are hosting a room</string>
+    <string name="notif_watching">You are in a room</string>
+    <string name="notif_code">Room %1$s · tap to open</string>
+    <string name="leave">Leave</string>
+</resources>

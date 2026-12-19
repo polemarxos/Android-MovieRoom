@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test partner for InteropTests: the Windows app's own Core code (polemarxos/MovieRoom), built for Linux.
+       dotnet build tools/interop -c Release -o build/interop -p:WinCore=/path/to/MovieRoom/MovieRoom/Core -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace></RootNamespace>
+    <OptionStrict>On</OptionStrict>
+    <OptionInfer>On</OptionInfer>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <StartupObject>Interop.Program</StartupObject>
+    <WinCore Condition="'$(WinCore)' == ''">../../../MovieRoom/MovieRoom/Core</WinCore>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(WinCore)/*.vb" Link="Core\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="KcpSharp" Version="0.8.8" />
+  </ItemGroup>
+</Project>

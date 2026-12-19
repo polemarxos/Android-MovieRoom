@@ -1,0 +1,99 @@
+name: Build
+
+# Every push to main builds and tests. When app/build.gradle.kts has a version that has
+# no GitHub release yet, the same run publishes the release with the APK.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Version
+        id: version
+        run: |
+          v=$(grep -oP 'val appVersion = "\K[0-9.]+' app/build.gradle.kts)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Version $v"
+
+      # phone ↔ PC: the Android code is tested against the Windows app's own Core code
+      - uses: actions/checkout@v4
+        with:
+          repository: polemarxos/MovieRoom
+          path: winapp
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the Windows test partner
+        run: |
+          dotnet build tools/interop -c Release -o "$RUNNER_TEMP/interop" -p:WinCore="$GITHUB_WORKSPACE/winapp/MovieRoom/Core"
+          echo "MR_INTEROP=$RUNNER_TEMP/interop/Interop.dll" >> "$GITHUB_ENV"
+          echo "DOTNET_BIN=$(which dotnet)" >> "$GITHUB_ENV"
+
+      - name: Test and build
+        run: |
+          ./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease
+          mkdir dist
+          cp app/build/outputs/apk/release/app-release.apk dist/MovieRoom.apk
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: dist/*
+
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: dist
+
+      - name: Publish release if this version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already released – nothing to do"
+            exit 0
+          fi
+          awk -v v="$VERSION" '
+            /^## / { if (found) exit; if ($2 == v) { found=1; next } }
+            found { print }
+          ' CHANGES.md > notes.md
+          sed -i '1i ## What'"'"'s new' notes.md
+          printf '\nNeeds Android 8 or newer. Once installed, the app finds and installs new versions by itself.\n' >> notes.md
+          gh release create "$tag" --target "$GITHUB_SHA" --title "MovieRoom $VERSION" \
+            --notes-file notes.md --draft dist/MovieRoom.apk dist/SHA256SUMS.txt
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name==\"$tag\") | .id")
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -f make_latest=true >/dev/null
+          echo "Published $tag"
