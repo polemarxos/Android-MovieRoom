@@ -5,6 +5,11 @@
 Watch movies together with friends, in sync, from your phone. The Android sibling of
 [MovieRoom for Windows](https://github.com/polemarxos/MovieRoom) — phones and PCs can share the same room.
 
+<p>
+  <img src="store/screenshots/1.png" width="23%"> <img src="store/screenshots/2.png" width="23%"> <img src="store/screenshots/3.png" width="23%">
+</p>
+<img src="store/screenshots/4.png" width="72%">
+
 ## What it does
 
 - **Host or join a room.** Share an 8-letter code (like `K7PQ-2XMD`) or an invite, or pick a room from the list:
@@ -65,6 +70,7 @@ Kotlin + Jetpack Compose, Media3 ExoPlayer for playback.
   invite and through the routers over UDP: chat, playback, streaming with byte ranges, voice, wrong password, and
   server-list files written by one app and read by the other.
   Runs when `MR_INTEROP` points at the built `Interop.dll` (CI does this).
+- `StoreScreenshots` – the store and site screenshots: `--tests '*StoreScreenshots*'` → `store/screenshots/1-4.png`.
 - `LayoutCheck` – every screen at 320 dp with normal and 130 % text, portrait and landscape:
   `./gradlew testDebugUnitTest -Pscreenshots --tests '*LayoutCheck*'` → `app/build/layout`.
 
