@@ -1,5 +1,10 @@
 # Changes
 
+## 1.0.2
+
+- Fixed: on mobile data the movie arrived very slowly through both routers (a few KB/s) and the player gave up with "network connection timeout". Lost packets no longer slow the connection to a crawl: in a test like a mobile line the movie now arrives about 20 times faster, and chat stays quick. Needs MovieRoom 1.3.3 on PCs that host.
+- When the stream stalls, the player now waits longer and tries again by itself instead of stopping.
+
 ## 1.0.1
 
 - Fixed: on mobile data or another slow connection through both routers, chat, play/pause and syncing could lag by several seconds ("ping 7000 ms") while the movie was streaming: the movie data now waits its turn, so messages go first. Needs MovieRoom 1.3.2 on PCs that host.

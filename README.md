@@ -64,8 +64,9 @@ Kotlin + Jetpack Compose, Media3 ExoPlayer for playback.
 
 - `CoreTests` – codes, crypto test vectors, STUN, KCP over a lossy channel, the UDP link, handshake, wrong password,
   subtitles, fingerprint.
-- `SlowLinkTests` – chat and sync stay quick while a movie streams over a slow UDP path (a throttled relay): Android ↔
-  Android and Windows host ↔ Android guest; the ping must stay near the line's own delay.
+- `SlowLinkTests` – over a throttled UDP relay (a slow 400 KB/s line, and a mobile-like line: 2 MB/s, 80 ms, jitter,
+  1 % loss), Android ↔ Android and Windows host ↔ Android guest: the movie must keep flowing (≥ 300 KB/s on the
+  mobile-like line) and the ping must stay low while it streams.
 - `ServerListTests` – the same address and file cases as the Windows app's server tests.
 - `InteropTests` – the Android code against the Windows app's own Core code (built for Linux from
   `polemarxos/MovieRoom` with `tools/interop`): Windows host ↔ Android guest and Android host ↔ Windows guest, by

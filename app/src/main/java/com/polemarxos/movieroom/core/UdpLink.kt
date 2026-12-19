@@ -111,8 +111,10 @@ class KcpLink(private val udp: DatagramSocket, val remote: InetSocketAddress, co
 
     init {
         kcp.setMtu(1200)
-        kcp.setNodelay(1, 10, 2, 0)
-        kcp.setWndSize(512, 512)
+        // no KCP congestion control (it slows to a crawl on every lost packet, and mobile lines always lose some);
+        // at most 128 packets in flight instead – same as the Windows app
+        kcp.setNodelay(1, 10, 2, 1)
+        kcp.setWndSize(128, 512)
         kcp.stream = true
         udp.soTimeout = 0
         thread(isDaemon = true, name = "kcp-recv") { receiveLoop() }

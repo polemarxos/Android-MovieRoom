@@ -4,8 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val appVersion = "1.0.1"
-val appVersionCode = 10001
+val appVersion = "1.0.2"
+val appVersionCode = 10002
 
 android {
     namespace = "com.polemarxos.movieroom"

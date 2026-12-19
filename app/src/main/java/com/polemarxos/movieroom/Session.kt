@@ -177,7 +177,10 @@ object Session : RoomListener {
         hasFileReported = null
         resetPlayerState()
         voice = VoiceChat(r).also { it.volume = Prefs.load().voiceVolume }
-        player = ExoPlayer.Builder(app).build().also { p ->
+        // the stream comes from the host over the internet: give it time instead of failing after 8 s
+        val http = androidx.media3.datasource.DefaultHttpDataSource.Factory().setConnectTimeoutMs(15_000).setReadTimeoutMs(45_000)
+        val sources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(app, http))
+        player = ExoPlayer.Builder(app).setMediaSourceFactory(sources).build().also { p ->
             p.addListener(playerListener)
             p.playWhenReady = false
         }
@@ -367,6 +370,7 @@ object Session : RoomListener {
     }
 
     private var lastStreamBytes = 0L
+    private var retries = 0
 
     /** Every 10 s a line for the debug log: connection, stream speed and what the player is doing. */
     private fun logStatus(r: Room, p: ExoPlayer) {
@@ -409,6 +413,7 @@ object Session : RoomListener {
         }
         loadedItemId = item.id
         loadedSource = source
+        retries = 0
         fileReady = false
         appliedSubsVersion = -1
         endedItemId = -1
@@ -503,6 +508,19 @@ object Session : RoomListener {
 
         override fun onPlayerError(error: PlaybackException) {
             Log.write("Player error: ${error.errorCodeName}", error)
+            val item = loadedItemId
+            val network = error.errorCode in 2000..2999          // ERROR_CODE_IO_*: the stream, not the file
+            if (network && room is GuestRoom && retries < 8) {
+                // a slow or interrupted stream: try again by itself where it was
+                retries++
+                main.postDelayed({
+                    val p = player ?: return@postDelayed
+                    if (loadedItemId != item || room == null) return@postDelayed
+                    Log.write("Loading the movie again (try $retries)")
+                    p.prepare()
+                }, 2000)
+                return
+            }
             playerError = true
             system("The player could not open this movie (${error.errorCodeName.removePrefix("ERROR_CODE_").lowercase().replace('_', ' ')}).")
         }
