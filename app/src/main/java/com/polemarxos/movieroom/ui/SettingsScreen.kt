@@ -22,22 +22,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.polemarxos.movieroom.Settings
 import com.polemarxos.movieroom.SubtitleStyle
-import com.polemarxos.movieroom.core.Signaling
 
 interface SettingsActions {
     fun change(s: Settings) {}
     fun checkUpdates() {}
     fun copyLog() {}
     fun openGitHub() {}
+    /** Checks a server in the background; result null = it works, otherwise why not (called on the main thread). */
+    fun testServer(url: String, result: (String?) -> Unit) {}
+    fun exportServers() {}
+    fun importServers() {}
     object None : SettingsActions
 }
 
 private val subColors = listOf(0xFFFFFFFF, 0xFFFDE047, 0xFF67E8F9, 0xFF86EFAC, 0xFFFDBA74)
 
 @Composable
-fun SettingsScreen(s: Settings, version: String, log: String, a: SettingsActions, onBack: () -> Unit, startLog: Boolean = false) {
+fun SettingsScreen(s: Settings, version: String, log: String, a: SettingsActions, onBack: () -> Unit, startLog: Boolean = false,
+                   startServerEdit: com.polemarxos.movieroom.core.SignalServer? = null) {
     var showLog by remember { mutableStateOf(startLog) }
-    var server by remember { mutableStateOf(s.signalServer) }
     Column(Modifier.fillMaxSize().background(C.Bg).systemBarsPadding().imePadding()) {
         SimpleTopBar("Settings", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
@@ -74,15 +77,8 @@ fun SettingsScreen(s: Settings, version: String, log: String, a: SettingsActions
             LabeledSlider("Friends' voices", "${(s.voiceVolume * 100).toInt()}%", s.voiceVolume, 0f..2f) { a.change(s.copy(voiceVolume = it)) }
             Text("Hold the microphone button to talk. Everyone in the room hears you.", style = MaterialTheme.typography.bodySmall, color = C.Muted)
 
-            SectionTitle("Connection")
-            OutlinedTextField(
-                server, { server = it }, label = { Text("Signalling service") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-                supportingText = { Text("Rooms find each other through ntfy.sh, end-to-end encrypted. Everyone in a room must use the same service.") },
-            )
-            if (server.trim().trimEnd('/') != s.signalServer) {
-                Row { TextButton(onClick = { a.change(s.copy(signalServer = Signaling.base(server))) }) { Text("Save") }
-                    TextButton(onClick = { server = Signaling.DEFAULT_SERVER; a.change(s.copy(signalServer = Signaling.DEFAULT_SERVER)) }) { Text("Default") } }
-            }
+            SectionTitle("Signalling server")
+            ServersSection(s, a, startEditing = startServerEdit)
 
             SectionTitle("Updates")
             SwitchRow("Check for updates automatically", "When the app opens, at most twice a day", s.autoUpdate, { a.change(s.copy(autoUpdate = it)) })

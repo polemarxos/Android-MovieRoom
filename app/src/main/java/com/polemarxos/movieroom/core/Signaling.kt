@@ -15,7 +15,7 @@ class Signaling(server: String?, code: String) : Closeable {
     companion object {
         const val DEFAULT_SERVER = "https://ntfy.sh"
         fun nowSeconds(): Long = System.currentTimeMillis() / 1000
-        fun base(server: String?): String = if (server.isNullOrBlank()) DEFAULT_SERVER else server.trim().trimEnd('/')
+        fun base(server: String?): String = Servers.normalize(server) ?: DEFAULT_SERVER
 
         fun httpGet(url: String, timeoutMs: Int = 15000): String {
             val c = URL(url).openConnection() as HttpURLConnection

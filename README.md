@@ -23,7 +23,12 @@ Watch movies together with friends, in sync, from your phone. The Android siblin
   loading, room password, playlist.
 - **No router settings.** The host's app asks the router to open a port (UPnP). When that isn't possible, the two
   apps connect directly through both routers (UDP and TCP hole punching), or the host connects back to the guest.
-  Addresses are swapped once through [ntfy.sh](https://ntfy.sh), end-to-end encrypted with a key from the room code.
+  Addresses are swapped once through a signalling server ([ntfy.sh](https://ntfy.sh) or your own ntfy server),
+  end-to-end encrypted with a key from the room code.
+- **Signalling servers list** (Settings): choose the server, add / edit / remove / test servers (plain `http://` with
+  an IP and port works for your own server), and export or import the list as a file — the same format as the
+  Windows app, so you can give friends your server. To run your own, see
+  [server/install-ntfy.sh in the Windows repo](https://github.com/polemarxos/MovieRoom/tree/main/server).
 - **Encrypted:** every connection uses ECDH P-256 + AES-256-GCM, keyed with the room code and password.
 - Updates itself from this repository's releases.
 
@@ -39,7 +44,7 @@ Kotlin + Jetpack Compose, Media3 ExoPlayer for playback.
 - `core/` – the room protocol, a line-by-line port of the Windows app's `Core` folder (no Android code, so it runs in
   plain JVM tests): `RoomCode`, `SecureChannel`, `HostRoom`, `GuestRoom`, `StreamProxy` (127.0.0.1 web server the
   player reads the streamed movie from), `NetUtil` (STUN, TCP punching), `Kcp` + `UdpLink` (reliable stream over the
-  punched UDP socket, a port of ikcp, compatible with KcpSharp), `Upnp`, `Signaling`, `RoomDirectory`,
+  punched UDP socket, a port of ikcp, compatible with KcpSharp), `Upnp`, `Signaling`, `Servers` (signalling servers list), `RoomDirectory`,
   `SubtitleParser`.
 - `Session.kt` – the room the app is in, the player and the sync loop (seek when > 1.5 s off, ±6 % speed when
   > 0.12 s off), kept alive by `RoomService` (foreground service, Wi-Fi lock).
@@ -54,9 +59,11 @@ Kotlin + Jetpack Compose, Media3 ExoPlayer for playback.
 
 - `CoreTests` – codes, crypto test vectors, STUN, KCP over a lossy channel, the UDP link, handshake, wrong password,
   subtitles, fingerprint.
+- `ServerListTests` – the same address and file cases as the Windows app's server tests.
 - `InteropTests` – the Android code against the Windows app's own Core code (built for Linux from
   `polemarxos/MovieRoom` with `tools/interop`): Windows host ↔ Android guest and Android host ↔ Windows guest, by
-  invite and through the routers over UDP: chat, playback, streaming with byte ranges, voice, wrong password.
+  invite and through the routers over UDP: chat, playback, streaming with byte ranges, voice, wrong password, and
+  server-list files written by one app and read by the other.
   Runs when `MR_INTEROP` points at the built `Interop.dll` (CI does this).
 - `LayoutCheck` – every screen at 320 dp with normal and 130 % text, portrait and landscape:
   `./gradlew testDebugUnitTest -Pscreenshots --tests '*LayoutCheck*'` → `app/build/layout`.

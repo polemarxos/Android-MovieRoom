@@ -58,7 +58,8 @@ object Demo {
         RoomInfo("H3RT-9CVA", "Kids' cartoons", "Eleni", "", RoomMode.SYNC, locked = true, people = 2, source = RoomInfo.Source.LAN),
     )
     val public = listOf(RoomInfo("QW4E-7RTY", "Horror marathon", "Kostas", "The Thing (1982)", locked = true, people = 7, source = RoomInfo.Source.PUBLIC))
-    val settings = Settings(name = "Nikos", recent = listOf(RecentRoom("K7PQ-2XMD", "Friday movie night", 0), RecentRoom("H3RT-9CVA", "Kids' cartoons", 0)))
+    val settings = Settings(name = "Nikos", signalServer = "http://203.0.113.10:8085",
+        servers = listOf(Servers.DEFAULT, SignalServer("My Oracle server", "http://203.0.113.10:8085")), recent = listOf(RecentRoom("K7PQ-2XMD", "Friday movie night", 0), RecentRoom("H3RT-9CVA", "Kids' cartoons", 0)))
 }
 
 /** A movie frame stand-in (the screenshots have no real video). */

@@ -2,6 +2,8 @@ package com.polemarxos.movieroom
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.polemarxos.movieroom.core.Servers
+import com.polemarxos.movieroom.core.SignalServer
 import com.polemarxos.movieroom.core.Signaling
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,7 +26,9 @@ data class Settings(
     val name: String = "",
     val subs: SubtitleStyle = SubtitleStyle(),
     val voiceVolume: Float = 1f,
+    /** The server in use (one of servers). */
     val signalServer: String = Signaling.DEFAULT_SERVER,
+    val servers: List<SignalServer> = listOf(Servers.DEFAULT),
     val autoUpdate: Boolean = true,
     val lastUpdateCheck: Long = 0,
     val recent: List<RecentRoom> = emptyList(),
@@ -54,6 +58,11 @@ object Prefs {
             val a = JSONArray(sp.getString("recent", "[]"))
             (0 until a.length()).map { a.getJSONObject(it) }.map { RecentRoom(it.getString("c"), it.optString("n"), it.optLong("t")) }
         } catch (e: Exception) { emptyList() }
+        val servers = try {
+            val a = JSONArray(sp.getString("servers", "[]"))
+            (0 until a.length()).map { a.getJSONObject(it) }.map { SignalServer(it.optString("name"), it.optString("url")) }
+        } catch (e: Exception) { emptyList() }
+        val (list, chosen) = Servers.ensure(servers, sp.getString("server", Signaling.DEFAULT_SERVER))
         return Settings(
             name = sp.getString("name", "") ?: "",
             subs = SubtitleStyle(
@@ -61,7 +70,8 @@ object Prefs {
                 sp.getBoolean("subBox", false), sp.getInt("subHeight", 6), sp.getInt("subDelay", 0),
             ),
             voiceVolume = sp.getFloat("voiceVolume", 1f),
-            signalServer = sp.getString("server", Signaling.DEFAULT_SERVER) ?: Signaling.DEFAULT_SERVER,
+            signalServer = chosen,
+            servers = list,
             autoUpdate = sp.getBoolean("autoUpdate", true),
             lastUpdateCheck = sp.getLong("lastUpdateCheck", 0),
             recent = recent,
@@ -85,6 +95,7 @@ object Prefs {
             .putBoolean("subBox", s.subs.box).putInt("subHeight", s.subs.heightPct).putInt("subDelay", s.subs.delayMs)
             .putFloat("voiceVolume", s.voiceVolume)
             .putString("server", s.signalServer)
+            .putString("servers", JSONArray().also { a -> s.servers.forEach { a.put(JSONObject().put("name", it.name).put("url", it.url)) } }.toString())
             .putBoolean("autoUpdate", s.autoUpdate)
             .putLong("lastUpdateCheck", s.lastUpdateCheck)
             .putString("recent", recent.toString())

@@ -204,3 +204,60 @@ class CoreTests {
         assertEquals(listOf("http://192.168.1.1:5000/ppp", "http://192.168.1.1:5000/ctl/IPConn"), s.map { it.first })
     }
 }
+
+/** The servers list rules, the same cases as the Windows app's ServerTests. */
+class ServerListTests {
+    @Test fun normalizeCleansAddresses() {
+        val cases = mapOf(
+            "http://152.70.43.48:8085" to "http://152.70.43.48:8085",
+            " http://152.70.43.48:8085/ " to "http://152.70.43.48:8085",
+            "152.70.43.48:8085" to "http://152.70.43.48:8085",
+            "ntfy.sh" to "https://ntfy.sh",
+            "HTTPS://ntfy.sh/" to "https://ntfy.sh",
+            "https://example.com/ntfy/" to "https://example.com/ntfy",
+            "localhost:8085" to "http://localhost:8085",
+        )
+        for ((i, e) in cases) assertEquals(i, e, Servers.normalize(i))
+        for (bad in listOf("", "   ", "ftp://ntfy.sh", "https://ntfy.sh/?a=1", "http://user:pw@host", "http://")) assertNull(bad, Servers.normalize(bad))
+    }
+
+    @Test fun ensureKeepsTheServerInUse() {
+        val (fresh, cur) = Servers.ensure(emptyList(), null)
+        assertEquals(1, fresh.size); assertEquals("https://ntfy.sh", cur)
+        val (own, cur2) = Servers.ensure(listOf(Servers.DEFAULT), "http://10.0.0.5:8085/")
+        assertEquals(2, own.size); assertEquals("http://10.0.0.5:8085", cur2)
+        val (same, cur3) = Servers.ensure(listOf(Servers.DEFAULT), "HTTPS://ntfy.sh/")
+        assertEquals(1, same.size); assertEquals("https://ntfy.sh", cur3)
+    }
+
+    @Test fun exportImportMerge() {
+        val json = Servers.export(listOf(Servers.DEFAULT, SignalServer("Mine", "10.0.0.5:8085")))
+        val back = Servers.parse(json)
+        assertEquals(2, back.size); assertEquals("Mine", back[1].name); assertEquals("http://10.0.0.5:8085", back[1].url)
+        val odd = Servers.parse("{\"servers\":[{\"name\":\"A\",\"url\":\"http://1.2.3.4:8085\"},{\"url\":\"ftp://x\"},{\"name\":\"B\",\"url\":\"1.2.3.4:8085/\"},5,{\"url\":\"ntfy.sh\"}]}")
+        assertEquals(2, odd.size); assertEquals("ntfy.sh", odd[1].name)
+        try { Servers.parse("{\"name\":\"x\"}"); fail() } catch (e: IllegalArgumentException) {}
+        try { Servers.parse("not json"); fail() } catch (e: IllegalArgumentException) {}
+        val (list, added) = Servers.merge(listOf(SignalServer("old", "https://ntfy.sh")), listOf(SignalServer("ntfy", "https://ntfy.sh"), SignalServer("Mine", "http://10.0.0.5:8085")))
+        assertEquals(1, added); assertEquals(2, list.size); assertEquals("ntfy", list[0].name)
+    }
+
+    @Test fun testServerAgainstLocalStandIn() {
+        val srv = java.net.ServerSocket(0)
+        thread {
+            srv.accept().use { c ->
+                c.getInputStream().bufferedReader().readLine()
+                c.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 17\r\nConnection: close\r\n\r\n{\"healthy\":true}\n".toByteArray())
+            }
+        }
+        assertNull(Servers.test("127.0.0.1:${srv.localPort}"))
+        srv.close()
+        assertNotNull(Servers.test("http://127.0.0.1:1"))
+    }
+
+    @Test fun windowsExportFileImports() {
+        // a file written by MovieRoom for Windows 1.3.1
+        val win = "{\n  \"movieroom\": \"servers\",\n  \"version\": 1,\n  \"servers\": [\n    {\n      \"name\": \"ntfy.sh (public)\",\n      \"url\": \"https://ntfy.sh\"\n    },\n    {\n      \"name\": \"My Oracle server\",\n      \"url\": \"http://203.0.113.10:8085\"\n    }\n  ]\n}"
+        assertEquals(listOf(Servers.DEFAULT, SignalServer("My Oracle server", "http://203.0.113.10:8085")), Servers.parse(win))
+    }
+}

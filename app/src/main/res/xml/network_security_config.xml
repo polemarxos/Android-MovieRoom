@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Stream mode: the player reads the movie from the app's own little server on 127.0.0.1 (plain HTTP, never leaves the phone). -->
+<!-- Plain http:// is allowed: the movie stream from the app's own little server on 127.0.0.1, and your own
+     signalling server (ntfy) without a certificate, e.g. http://YOUR-SERVER-IP:8085. Room traffic itself is always
+     end-to-end encrypted by MovieRoom. -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">localhost</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

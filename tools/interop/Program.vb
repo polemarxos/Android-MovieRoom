@@ -21,6 +21,14 @@ Namespace Interop
                         Dim n As New FakeNtfy()
                         Say("NTFY " & n.Url)
                         Console.In.ReadToEnd()
+                    Case "servers-export"
+                        Dim list As New System.Collections.Generic.List(Of SignalServerEntry) From {
+                            New SignalServerEntry With {.Name = AppSettings.DefaultServerName, .Url = AppSettings.DefaultServer},
+                            New SignalServerEntry With {.Name = "My Oracle server", .Url = "http://203.0.113.10:8085/"}}
+                        Say("SERVERS " & Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(AppSettings.ExportServers(list))))
+                    Case "servers-import"
+                        Dim back = AppSettings.ParseServers(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(args(1))))
+                        Say("PARSED " & String.Join(" | ", back.ConvertAll(Function(x) x.Name & "=" & x.Url)))
                     Case "host" : RunHost(args)
                     Case "join" : RunJoin(args).GetAwaiter().GetResult()
                 End Select

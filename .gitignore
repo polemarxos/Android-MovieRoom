@@ -7,3 +7,5 @@ local.properties
 captures/
 app/build/layout/
 winapp/
+tools/interop/bin/
+tools/interop/obj/

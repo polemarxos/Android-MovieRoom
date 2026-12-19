@@ -473,8 +473,36 @@ class MainActivity : ComponentActivity() {
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("MovieRoom log", "MovieRoom ${BuildConfig.VERSION_NAME}\n" + Log.text()))
             Toast.makeText(this@MainActivity, "Copied", Toast.LENGTH_SHORT).show()
         }
+        override fun testServer(url: String, result: (String?) -> Unit) {
+            lifecycleScope.launch { result(withContext(Dispatchers.IO) { Servers.test(url) }) }
+        }
+        override fun exportServers() = exportFile.launch("movieroom-servers.json")
+        override fun importServers() = importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
         override fun openGitHub() {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${Updater.REPO}"))) } catch (_: Exception) {}
+        }
+    }
+
+    // the servers list as a file, the same format as the Windows app's Export / Import
+    private val exportFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            contentResolver.openOutputStream(uri, "wt")?.use { it.write(Servers.export(settings.servers).toByteArray()) }
+            Toast.makeText(this, "Saved ${settings.servers.size} servers", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Couldn't save: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+    private val importFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            val text = contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+            val (list, added) = Servers.merge(settings.servers, Servers.parse(text))
+            val (fixed, cur) = Servers.ensure(list, settings.signalServer)
+            settings = Prefs.update { it.copy(servers = fixed, signalServer = cur) }
+            Toast.makeText(this, if (added == 1) "Added 1 server" else "Added $added servers", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, e.message ?: "This is not a MovieRoom servers file.", Toast.LENGTH_LONG).show()
         }
     }
 

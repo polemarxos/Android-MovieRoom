@@ -11,4 +11,5 @@
 - Text chat, push-to-talk voice chat, floating emoji reactions and messages such as "Maria paused at 1:02:14".
 - Full screen in landscape with the chat over the movie, and picture-in-picture.
 - Host-only controls, a ready check that starts the movie when everyone is ready, auto-pause while someone is loading, room password, encrypted connections, playlist.
+- Signalling servers list, like MovieRoom for Windows 1.3: choose the server, add, edit, remove and test servers (for example your own ntfy server next to ntfy.sh, with plain `http://`), and export or import the list as a file — the same file the Windows app uses.
 - Finds and installs new versions by itself.

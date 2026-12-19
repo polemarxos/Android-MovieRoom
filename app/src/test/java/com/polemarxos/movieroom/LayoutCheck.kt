@@ -3,6 +3,8 @@ package com.polemarxos.movieroom
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.polemarxos.movieroom.ui.*
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,6 +73,11 @@ class LayoutCheck {
 
             shot.show(scale) { SettingsScreen(Demo.settings, "1.0.0", "", SettingsActions.None, {}) }
             shot.save("$tag-settings")
+            rule.onNodeWithText("Add").performScrollTo()
+            rule.waitForIdle()
+            shot.save("$tag-settings-servers")
+            shot.show(scale) { SettingsScreen(Demo.settings, "1.0.0", "", SettingsActions.None, {}, startServerEdit = Demo.settings.servers[1]) }
+            shot.saveDialog("$tag-settings-server-edit")
             shot.show(scale) { SettingsScreen(Demo.settings, "1.0.0", "18:50:01.120  Connected to the host via 79.130.4.20:47800\n18:50:02.004  Loading item 1", SettingsActions.None, {}, startLog = true) }
             shot.saveDialog("$tag-settings-log")
         }

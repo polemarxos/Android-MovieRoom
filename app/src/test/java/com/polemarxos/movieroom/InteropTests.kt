@@ -180,6 +180,15 @@ class InteropTests {
         } finally { p.stop(); h.close(); n.stop() }
     }
 
+    @Test fun serversFile_bothWays() {
+        val p = Partner("servers-export")
+        val json = String(java.util.Base64.getDecoder().decode(p.await("SERVERS")), Charsets.UTF_8)
+        assertEquals(listOf(Servers.DEFAULT, SignalServer("My Oracle server", "http://203.0.113.10:8085")), Servers.parse(json))
+        val mine = Servers.export(listOf(SignalServer("Phone's server", "10.0.0.5:8085"), Servers.DEFAULT))
+        val q = Partner("servers-import", java.util.Base64.getEncoder().encodeToString(mine.toByteArray()))
+        assertEquals("Phone's server=http://10.0.0.5:8085 | ntfy.sh (public)=https://ntfy.sh", q.await("PARSED"))
+    }
+
     @Test fun androidHost_androidGuest_local() {
         val h = androidHost(false)
         try {
